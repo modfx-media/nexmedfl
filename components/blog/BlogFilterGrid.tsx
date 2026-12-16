@@ -13,14 +13,6 @@ import { BLOG_TOPICS } from "@/lib/contact-content";
 import { imageSrcForRendering } from "@/lib/cms/image-src";
 import { Reveal } from "@/components/Reveal";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
 function TopicPill({ label, tone = "onLight" }: { label: string; tone?: "onLight" | "onDark" }) {
   return (
     <span
@@ -87,7 +79,7 @@ export function PostCard({ post, delay, large = false }: { post: BlogPostEntry; 
           </p>
           <div className="mt-5 flex items-center justify-between border-t border-surface-border pt-4">
             <span className="text-[12px] font-medium text-ink-muted">
-              {formatDate(post.datePublished)} &middot; {readTime} min read
+              {readTime} min read
             </span>
             <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-deep transition-transform group-hover:translate-x-0.5">
               Read More <span aria-hidden>&rarr;</span>

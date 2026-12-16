@@ -11,14 +11,6 @@ import {
   type BlogPostEntry,
 } from "@/lib/posts";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-}
-
 /**
  * Full article body for blog posts that have written `body` content
  * (see lib/posts.ts). Renders a reading-progress bar, a hero image/title
@@ -98,11 +90,6 @@ export function BlogPostBody({
               </h1>
             </Reveal>
 
-            <Reveal delay={0.15}>
-              <p className="mt-3 text-[13px] font-medium text-ink-soft">
-                {formatDate(post.datePublished)}
-              </p>
-            </Reveal>
 
             {post.image && (
               <Reveal delay={0.2}>
