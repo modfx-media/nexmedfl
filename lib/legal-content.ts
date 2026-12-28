@@ -24,7 +24,7 @@ export interface LegalPageContent {
 export const PRIVACY_POLICY: LegalPageContent = {
   eyebrow: "Legal",
   heading: "Privacy Policy",
-  lastUpdated: "August 18, 2026",
+  lastUpdated: "December 28, 2026",
   intro:
     "Ormond Spine & Nerve Center is committed to protecting the privacy and confidentiality of your personal information. This Communication Privacy Policy outlines how we collect, use, disclose, and safeguard your communication-related data. By engaging with our services, you agree to the terms outlined in this policy.",
   sections: [
@@ -126,6 +126,27 @@ export const PRIVACY_POLICY: LegalPageContent = {
       heading: "9. Consent",
       paragraphs: [
         "By engaging with our services and communicating with Ormond Spine & Nerve Center, you consent to the collection, use, and disclosure of your information as described in this Communication Privacy Policy.",
+      ],
+    },
+    {
+      heading: "10. Microsoft Clarity",
+      paragraphs: [
+        {
+          label: "a. Behavioral Metrics, Heatmaps, and Session Replay",
+          text: "We partner with Microsoft Clarity and Microsoft Advertising to capture how you use and interact with our website through behavioral metrics, heatmaps, and session replay to improve and market our products/services.",
+        },
+        {
+          label: "b. Cookies and Tracking Technologies",
+          text: "Website usage data is captured using first- and third-party cookies and other tracking technologies to determine the popularity of products/services and online activity.",
+        },
+        {
+          label: "c. Site Optimization, Fraud/Security, and Advertising",
+          text: "We also use this information for site optimization, fraud/security purposes, and advertising.",
+        },
+        {
+          label: "d. Microsoft Privacy Statement",
+          text: "For more information about how Microsoft collects and uses your data, visit the Microsoft Privacy Statement at https://privacy.microsoft.com/en-US/privacystatement.",
+        },
       ],
     },
   ],
