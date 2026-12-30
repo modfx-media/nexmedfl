@@ -8,6 +8,8 @@ import { LegalPageBody } from "@/components/LegalPageBody";
 import { HIPAA_PRIVACY_POLICY } from "@/lib/legal-content";
 import { getStaticPage } from "@/lib/pages";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/hippa-privacy-policy/");
 
 export async function generateMetadata(): Promise<Metadata> {

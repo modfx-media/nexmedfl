@@ -13,6 +13,8 @@ import {
   getServiceAreaCity,
 } from "@/lib/service-area-content";
 
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return SERVICE_AREA_CITIES.map((city) => ({ city: city.slug }));
 }

@@ -8,8 +8,8 @@ import { getStaticPage } from "@/lib/pages";
 import { BlogsPageBody } from "@/components/BlogsPageBody";
 import { getPublishedBlogEntries } from "@/lib/ranked/entries";
 
-// Short ISR so a scheduled post appears after datePublished without a redeploy.
-export const revalidate = 300;
+// Scheduled posts appear at datePublished on the next ISR regeneration.
+export const revalidate = 3600;
 
 const PAGE = getStaticPage("/blogs/");
 

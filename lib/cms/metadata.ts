@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { buildMetadata } from "@/lib/seo";
 
+import type { DraftCmsDoc } from "./drafts";
 import { cmsPostImage } from "./map-post";
 import { getPageByPath, getPostByPath } from "./queries";
 import type { CmsDoc } from "./types";
@@ -42,4 +43,11 @@ export async function resolvePostMetadata(path: string, fallback: Metadata): Pro
   const doc = await getPostByPath(path);
   if (!doc) return fallback;
   return metadataFromDoc(path, doc, "article");
+}
+
+export function resolveDraftMetadata(path: string, draft: DraftCmsDoc): Metadata {
+  return {
+    ...metadataFromDoc(path, draft.doc, draft.kind === "post" ? "article" : "website"),
+    robots: { index: false, follow: false },
+  };
 }

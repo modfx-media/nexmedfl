@@ -3,6 +3,8 @@ import { SITE_URL } from "@/lib/site-config";
 import { STATIC_PAGES } from "@/lib/pages";
 import { SERVICE_AREA_CITIES, SERVICE_AREA_TOPICS } from "@/lib/service-area-content";
 
+export const revalidate = 3600;
+
 const SERVICE_AREA_LASTMOD = "2026-08-20T00:00:00+00:00";
 
 // The /service-areas/ programmatic pages (1 hub + 1 per city + 1 per

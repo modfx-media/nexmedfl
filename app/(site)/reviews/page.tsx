@@ -9,6 +9,8 @@ import { ReviewsPageBody } from "@/components/ReviewsPageBody";
 import { GoogleReviews } from "@/components/home/GoogleReviews";
 import { getDisplayedGoogleReviews } from "@/lib/google-reviews";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/reviews/");
 
 export async function generateMetadata(): Promise<Metadata> {

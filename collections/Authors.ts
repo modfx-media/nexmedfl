@@ -1,4 +1,5 @@
 import type { CollectionConfig } from "payload";
+import { cmsCollectionHooks } from "@/lib/cms/hooks";
 
 import { authenticated, emptyToNull, slugifyFromName } from "./shared";
 
@@ -14,6 +15,7 @@ export const Authors: CollectionConfig = {
     read: () => true,
     update: authenticated,
   },
+  hooks: cmsCollectionHooks("authors"),
   fields: [
     {
       name: "name",

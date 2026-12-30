@@ -1,4 +1,5 @@
 import type { GlobalConfig } from "payload";
+import { cmsGlobalHooks } from "@/lib/cms/hooks";
 
 import { authenticated, globalVersions } from "@/collections/shared";
 
@@ -9,6 +10,7 @@ export const SiteSettings: GlobalConfig = {
     read: () => true,
     update: authenticated,
   },
+  hooks: cmsGlobalHooks(),
   versions: globalVersions,
   fields: [
     { name: "siteName", type: "text" },

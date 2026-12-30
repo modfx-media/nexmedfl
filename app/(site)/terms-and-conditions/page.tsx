@@ -8,6 +8,8 @@ import { getStaticPage } from "@/lib/pages";
 import { LegalPageBody } from "@/components/LegalPageBody";
 import { TERMS_CONDITIONS } from "@/lib/legal-content";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/terms-and-conditions/");
 
 export async function generateMetadata(): Promise<Metadata> {

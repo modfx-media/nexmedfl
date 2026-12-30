@@ -1,5 +1,7 @@
 import { SITE_URL } from "@/lib/site-config";
 
+export const revalidate = 3600;
+
 // Standard Next.js/Google-convention sitemap location. Same content as
 // sitemap_index.xml (kept for back-compat with the legacy WP/Rank Math
 // URL) - both list the two child sitemaps.

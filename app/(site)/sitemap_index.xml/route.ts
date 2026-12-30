@@ -1,5 +1,7 @@
 import { SITE_URL } from "@/lib/site-config";
 
+export const revalidate = 3600;
+
 // Legacy WP/Rank Math URL, kept for back-compat (e.g. existing external
 // links/search console history). Same content as the standard /sitemap.xml.
 export async function GET() {

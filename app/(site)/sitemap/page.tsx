@@ -9,7 +9,7 @@ import { SitemapPageBody } from "@/components/SitemapPageBody";
 import { getPublishedBlogEntries } from "@/lib/ranked/entries";
 
 // Short ISR so a scheduled post appears in the HTML sitemap after datePublished.
-export const revalidate = 300;
+export const revalidate = 3600;
 
 const PAGE = getStaticPage("/sitemap/");
 

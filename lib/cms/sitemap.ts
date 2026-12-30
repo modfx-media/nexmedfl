@@ -1,4 +1,4 @@
-import { listCmsDocs } from "./queries";
+import { listPublishedCmsDocs } from "./queries";
 import { normalizePublicPath, type CmsDoc } from "./types";
 
 export type CmsSitemapEntry = {
@@ -14,7 +14,7 @@ function isExcluded(doc: CmsDoc): boolean {
 export async function getCmsSitemapEntries(
   collection: "pages" | "posts",
 ): Promise<CmsSitemapEntry[]> {
-  const docs = await listCmsDocs(collection, false);
+  const docs = await listPublishedCmsDocs(collection);
   const entries: CmsSitemapEntry[] = [];
   for (const doc of docs) {
     if (!doc.path || isExcluded(doc)) continue;

@@ -19,6 +19,8 @@ import {
   getServiceAreaTopic,
 } from "@/lib/service-area-content";
 
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return SERVICE_AREA_CITIES.flatMap((city) =>
     SERVICE_AREA_TOPICS.map((topic) => ({ city: city.slug, topic: topic.slug })),

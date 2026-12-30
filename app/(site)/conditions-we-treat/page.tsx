@@ -8,6 +8,8 @@ import { getStaticPage } from "@/lib/pages";
 import { ConditionsHub } from "@/components/ConditionsHub";
 import { CONDITIONS_INTRO, CONDITION_CATEGORIES } from "@/lib/conditions-content";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/conditions-we-treat/");
 
 export async function generateMetadata(): Promise<Metadata> {

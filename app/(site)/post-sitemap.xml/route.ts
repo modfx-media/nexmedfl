@@ -5,7 +5,7 @@ import { BLOG_POSTS, getBlogPostPath } from "@/lib/posts";
 import { getPublishedBlogEntries } from "@/lib/ranked/entries";
 
 // Short ISR so a scheduled post is added after datePublished without a redeploy.
-export const revalidate = 300;
+export const revalidate = 3600;
 
 // Mirrors the live site's Rank Math "post-sitemap.xml" (blog posts only).
 export async function GET() {
@@ -20,9 +20,8 @@ export async function GET() {
       const path = getBlogPostPath(post);
       return baseline.has(path) || extraPaths.has(path);
     }),
-    { draft: false },
   );
-  const locs = publicSitemapLocs(visible, { origin: SITE_URL, draft: false });
+  const locs = publicSitemapLocs(visible, { origin: SITE_URL });
   const urls = visible.map(
     (post, index) => `  <url>
     <loc>${locs[index]}</loc>

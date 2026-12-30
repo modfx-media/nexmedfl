@@ -8,6 +8,8 @@ import { getStaticPage } from "@/lib/pages";
 import { PaymentPlansPageBody } from "@/components/PaymentPlansPageBody";
 import { PAYMENT_PLANS_FAQS } from "@/lib/payment-content";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/payment-plans/");
 
 export async function generateMetadata(): Promise<Metadata> {
