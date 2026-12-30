@@ -6,7 +6,7 @@ import config from "@payload-config";
 
 import { CMS_CACHE_REVALIDATE_SECONDS, CMS_CACHE_TAG, cmsCollectionTag } from "./cache";
 import { isPublicPost } from "./publish-window";
-import { withCMS } from "./safe";
+import { readCMS, withCMS } from "./safe";
 import { normalizePublicPath, type CmsDoc } from "./types";
 
 export type CmsCollection = "pages" | "posts";
@@ -94,10 +94,17 @@ export const getPostByPath = cache(async (path: string): Promise<CmsDoc | null> 
   return withCMS(() => readPublishedByPath("posts", path), null);
 });
 
+/** Strict post lookup. Throws on a CMS failure; null only when no published post exists. */
+export const getPostByPathStrict = cache(async (path: string): Promise<CmsDoc | null> => {
+  return readCMS(() => readPublishedByPath("posts", path));
+});
+
+/**
+ * Strict list read for sitemaps and post lists. Throws on a CMS failure so a
+ * partial list is never rendered into a cached page or sitemap.
+ */
 export const listPublishedCmsDocs = cache(async (collection: CmsCollection): Promise<CmsDoc[]> => {
-  return withCMS(async () => {
-    const docs = await cachedPublishedDocs(collection);
-    const now = new Date();
-    return docs.filter((doc) => isLive(collection, doc, now));
-  }, []);
+  const docs = await readCMS(() => cachedPublishedDocs(collection));
+  const now = new Date();
+  return docs.filter((doc) => isLive(collection, doc, now));
 });

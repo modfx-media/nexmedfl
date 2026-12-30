@@ -1,4 +1,5 @@
 import { getCmsSitemapEntries } from "@/lib/cms/sitemap";
+import { isProductionBuild } from "@/lib/cms/safe";
 import { SITE_URL } from "@/lib/site-config";
 import { STATIC_PAGES } from "@/lib/pages";
 import { SERVICE_AREA_CITIES, SERVICE_AREA_TOPICS } from "@/lib/service-area-content";
@@ -47,7 +48,13 @@ export async function GET() {
     ...STATIC_PAGES.map((page) => page.path),
     ...serviceAreaUrls(),
   ]);
-  const cmsPages = await getCmsSitemapEntries("pages");
+  // Strict read: a CMS failure throws at runtime so Next keeps serving the
+  // previous sitemap. Only the build falls back to the designed URL list.
+  const cmsPages = await getCmsSitemapEntries("pages").catch((error: unknown) => {
+    if (!isProductionBuild()) throw error;
+    console.error("[sitemap] build-time fallback to designed page URLs:", error);
+    return [];
+  });
   const cmsXmlUrls = cmsPages
     .filter((entry) => !existing.has(entry.path))
     .map(
