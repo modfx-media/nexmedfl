@@ -1,5 +1,5 @@
 import { listCmsBlogEntries } from "@/lib/cms/blog-entries";
-import { isCmsDraftMode } from "@/lib/cms/queries";
+import { cmsFallback } from "@/lib/cms/safe";
 import { findPublicPost, selectPublicPosts } from "@/lib/cms/publish-window";
 import { BLOG_POSTS, type BlogPostEntry } from "@/lib/posts";
 import { assignUniqueBlogCovers, DEFAULT_CTA } from "./config";
@@ -36,8 +36,11 @@ export function blogPostDataToEntry(post: BlogPostData): BlogPostEntry {
   };
 }
 
+/**
+ * Local posts merged with published CMS posts. Throws when the CMS read
+ * fails, so a cached page never stores a list that is missing CMS posts.
+ */
 export async function getPublishedBlogEntries(): Promise<BlogPostEntry[]> {
-  const draft = await isCmsDraftMode();
   const now = new Date();
   const local = BLOG_POSTS;
   // Ranked CMS merge disabled — only hand-written local posts are served.
@@ -50,11 +53,11 @@ export async function getPublishedBlogEntries(): Promise<BlogPostEntry[]> {
       new Date(b.datePublished).getTime() - new Date(a.datePublished).getTime(),
   );
   // Filter after cover assignment so a future local post cannot reshuffle covers.
-  const visibleLocal = selectPublicPosts(sorted, { draft, now });
+  const visibleLocal = selectPublicPosts(sorted, { now });
 
   // Published Payload posts are additive. A matching slug replaces the
-  // designed entry; drafts and future dates never reach this list outside draft mode.
-  const cmsPosts = selectPublicPosts(await listCmsBlogEntries(), { draft, now });
+  // designed entry; drafts and future dates never reach this list.
+  const cmsPosts = selectPublicPosts(await listCmsBlogEntries(), { now });
   if (cmsPosts.length === 0) return visibleLocal;
 
   const bySlug = new Map(visibleLocal.map((post) => [post.slug, post]));
@@ -65,16 +68,39 @@ export async function getPublishedBlogEntries(): Promise<BlogPostEntry[]> {
   );
 }
 
+/**
+ * Page-level reader. On a CMS failure the local posts render as an uncached
+ * fallback (see cmsFallback), so the last good cached page is kept.
+ */
+export async function getPublishedBlogEntriesOrLocal(): Promise<BlogPostEntry[]> {
+  try {
+    return await getPublishedBlogEntries();
+  } catch (error) {
+    const now = new Date();
+    const local = assignUniqueBlogCovers(BLOG_POSTS, {
+      reservedSlugs: new Set(BLOG_POSTS.map((p) => p.slug)),
+    }).sort(
+      (a, b) =>
+        new Date(b.datePublished).getTime() - new Date(a.datePublished).getTime(),
+    );
+    return cmsFallback(error, selectPublicPosts(local, { now }));
+  }
+}
+
 export async function findPublishedBlogPost(
   slug: string,
 ): Promise<BlogPostEntry | undefined> {
-  const [posts, draft] = await Promise.all([getPublishedBlogEntries(), isCmsDraftMode()]);
-  return findPublicPost(posts, slug, { draft });
+  const posts = await getPublishedBlogEntries();
+  return findPublicPost(posts, slug);
 }
 
 export async function getPublishedBlogEntryParams(): Promise<
   { slug: string }[]
 > {
-  const posts = await getPublishedBlogEntries();
+  // Build-time only. A CMS failure here just means fewer prerendered slugs;
+  // dynamicParams resolves the rest on first request.
+  const posts = await getPublishedBlogEntries().catch(() =>
+    selectPublicPosts(BLOG_POSTS, { now: new Date() }),
+  );
   return posts.map((post) => ({ slug: post.slug }));
 }

@@ -8,6 +8,8 @@ import { getStaticPage } from "@/lib/pages";
 import { getServiceContent } from "@/lib/service-content";
 import { ServicePageBody } from "@/components/ServicePageBody";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/spinal-decompression-therapy/");
 const CONTENT = getServiceContent("/spinal-decompression-therapy/");
 

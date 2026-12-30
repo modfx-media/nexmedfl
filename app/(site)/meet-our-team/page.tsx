@@ -8,6 +8,8 @@ import { getStaticPage } from "@/lib/pages";
 import { TeamPageBody } from "@/components/TeamPageBody";
 import { TEAM_MEMBERS } from "@/lib/team-content";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/meet-our-team/");
 
 export async function generateMetadata(): Promise<Metadata> {

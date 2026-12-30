@@ -17,7 +17,7 @@ import { TestimonialsCarousel } from "@/components/home/TestimonialsCarousel";
 import { GoogleReviews } from "@/components/home/GoogleReviews";
 import { BlogTeaser } from "@/components/home/BlogTeaser";
 import { LocationSection } from "@/components/home/LocationSection";
-import { getPublishedBlogEntries } from "@/lib/ranked/entries";
+import { getPublishedBlogEntriesOrLocal } from "@/lib/ranked/entries";
 import { getDisplayedGoogleReviews } from "@/lib/google-reviews";
 
 export const revalidate = 3600;
@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   const [posts, { meta }] = await Promise.all([
-    getPublishedBlogEntries(),
+    getPublishedBlogEntriesOrLocal(),
     getDisplayedGoogleReviews(),
   ]);
   return (

@@ -1,17 +1,23 @@
 import { publicSitemapLocs, selectPublicPosts } from "@/lib/cms/publish-window";
 import { getCmsSitemapEntries } from "@/lib/cms/sitemap";
+import { isProductionBuild } from "@/lib/cms/safe";
 import { SITE_URL } from "@/lib/site-config";
 import { BLOG_POSTS, getBlogPostPath } from "@/lib/posts";
 import { getPublishedBlogEntries } from "@/lib/ranked/entries";
 
-// Short ISR so a scheduled post is added after datePublished without a redeploy.
-export const revalidate = 300;
+// Scheduled posts are added at datePublished on the next ISR regeneration.
+export const revalidate = 3600;
 
 // Mirrors the live site's Rank Math "post-sitemap.xml" (blog posts only).
 export async function GET() {
-  const posts = await getPublishedBlogEntries();
+  // Strict reads: a CMS failure throws at runtime so Next keeps serving the
+  // previous sitemap. Only the build falls back to the designed post list.
+  const { posts, extras } = await readPostSitemapSources().catch((error: unknown) => {
+    if (!isProductionBuild()) throw error;
+    console.error("[sitemap] build-time fallback to designed post URLs:", error);
+    return { posts: selectPublicPosts(BLOG_POSTS), extras: [] };
+  });
   const baseline = new Set(BLOG_POSTS.map((post) => getBlogPostPath(post)));
-  const extras = await getCmsSitemapEntries("posts");
   const extraPaths = new Set(
     extras.map((entry) => entry.path).filter((path) => !baseline.has(path)),
   );
@@ -20,9 +26,8 @@ export async function GET() {
       const path = getBlogPostPath(post);
       return baseline.has(path) || extraPaths.has(path);
     }),
-    { draft: false },
   );
-  const locs = publicSitemapLocs(visible, { origin: SITE_URL, draft: false });
+  const locs = publicSitemapLocs(visible, { origin: SITE_URL });
   const urls = visible.map(
     (post, index) => `  <url>
     <loc>${locs[index]}</loc>
@@ -43,4 +48,10 @@ ${urls}
       "Content-Type": "application/xml",
     },
   });
+}
+
+async function readPostSitemapSources() {
+  const posts = await getPublishedBlogEntries();
+  const extras = await getCmsSitemapEntries("posts");
+  return { posts, extras };
 }

@@ -1,116 +1,110 @@
-import { draftMode } from "next/headers";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { getPayload } from "payload";
 
 import config from "@payload-config";
 
-import { isPublicPost, publishedByDateWhere } from "./publish-window";
-import { withCMS } from "./safe";
+import { CMS_CACHE_REVALIDATE_SECONDS, CMS_CACHE_TAG, cmsCollectionTag } from "./cache";
+import { isPublicPost } from "./publish-window";
+import { readCMS, withCMS } from "./safe";
 import { normalizePublicPath, type CmsDoc } from "./types";
 
-async function readOptions(): Promise<{ draft: boolean; overrideAccess: boolean }> {
-  try {
-    const { isEnabled } = await draftMode();
-    if (isEnabled) return { draft: true, overrideAccess: true };
-  } catch {
-    // Static generation has no draft-mode request scope.
-  }
-  return { draft: false, overrideAccess: false };
-}
+export type CmsCollection = "pages" | "posts";
 
-export async function isCmsDraftMode(): Promise<boolean> {
-  const options = await readOptions();
-  return options.draft;
-}
+const PUBLISHED_LIST_LIMIT = 500;
 
-function postsDueWhere(now: Date) {
-  return {
-    and: [
-      {
-        _status: {
-          equals: "published",
-        },
-      },
-      publishedByDateWhere(now),
-    ],
-  };
-}
-
-async function findByPath(collection: "pages" | "posts", path: string): Promise<CmsDoc | null> {
+// Public reads never touch draftMode(). Drafts are served by /next/draft via lib/cms/drafts.ts.
+// Errors propagate out of the cached functions so a failed read is never cached as "no doc".
+async function fetchPublishedDocByPath(collection: CmsCollection, path: string): Promise<CmsDoc | null> {
   const payload = await getPayload({ config });
-  const options = await readOptions();
-  const normalized = normalizePublicPath(path);
-  const now = new Date();
   const result = await payload.find({
     collection,
     depth: 1,
-    draft: options.draft,
+    draft: false,
     limit: 1,
-    overrideAccess: options.overrideAccess,
+    overrideAccess: false,
     pagination: false,
-    where:
-      options.draft || collection !== "posts"
-        ? {
-            path: {
-              equals: normalized,
-            },
-          }
-        : {
-            and: [
-              {
-                path: {
-                  equals: normalized,
-                },
-              },
-              publishedByDateWhere(now),
-            ],
-          },
+    where: {
+      and: [
+        { path: { equals: normalizePublicPath(path) } },
+        { _status: { equals: "published" } },
+      ],
+    },
   });
-  const doc = result.docs[0] as CmsDoc | undefined;
-  if (!doc) return null;
-  if (!options.draft && doc._status !== "published") return null;
-  if (!options.draft && collection === "posts" && !isPublicPost(doc, { now })) return null;
+  return (result.docs[0] as CmsDoc | undefined) ?? null;
+}
+
+async function fetchPublishedDocs(collection: CmsCollection): Promise<CmsDoc[]> {
+  const payload = await getPayload({ config });
+  const result = await payload.find({
+    collection,
+    depth: 1,
+    draft: false,
+    limit: PUBLISHED_LIST_LIMIT,
+    overrideAccess: false,
+    pagination: false,
+    where: {
+      _status: { equals: "published" },
+    },
+  });
+  return result.docs as CmsDoc[];
+}
+
+function cachedPublishedDocByPath(collection: CmsCollection, path: string) {
+  return unstable_cache(
+    () => fetchPublishedDocByPath(collection, path),
+    ["cms-published-doc", collection, normalizePublicPath(path)],
+    {
+      tags: [CMS_CACHE_TAG, cmsCollectionTag(collection)],
+      revalidate: CMS_CACHE_REVALIDATE_SECONDS,
+    },
+  )();
+}
+
+function cachedPublishedDocs(collection: CmsCollection): Promise<CmsDoc[]> {
+  return unstable_cache(
+    () => fetchPublishedDocs(collection),
+    ["cms-published-docs", collection],
+    {
+      tags: [CMS_CACHE_TAG, cmsCollectionTag(collection)],
+      revalidate: CMS_CACHE_REVALIDATE_SECONDS,
+    },
+  )();
+}
+
+// Publish dates are checked on every read, not baked into the cache, so a
+// scheduled post appears at its datePublished without waiting for the cache to expire.
+function isLive(collection: CmsCollection, doc: CmsDoc, now: Date): boolean {
+  if (doc._status !== "published") return false;
+  if (collection === "posts" && !isPublicPost(doc, { now })) return false;
+  return true;
+}
+
+async function readPublishedByPath(collection: CmsCollection, path: string): Promise<CmsDoc | null> {
+  const doc = await cachedPublishedDocByPath(collection, path);
+  if (!doc || !isLive(collection, doc, new Date())) return null;
   return doc;
 }
 
 export const getPageByPath = cache(async (path: string): Promise<CmsDoc | null> => {
-  return withCMS(() => findByPath("pages", path), null);
+  return withCMS(() => readPublishedByPath("pages", path), null);
 });
 
 export const getPostByPath = cache(async (path: string): Promise<CmsDoc | null> => {
-  return withCMS(() => findByPath("posts", path), null);
+  return withCMS(() => readPublishedByPath("posts", path), null);
 });
 
-export const listCmsDocs = cache(
-  async (collection: "pages" | "posts", includeDrafts = true): Promise<CmsDoc[]> => {
-    return withCMS(async () => {
-      const payload = await getPayload({ config });
-      const options = await readOptions();
-      const draft = includeDrafts && options.draft;
-      const now = new Date();
-      const result = await payload.find({
-        collection,
-        depth: 1,
-        draft,
-        limit: 500,
-        overrideAccess: draft,
-        pagination: false,
-        where: draft
-          ? undefined
-          : collection === "posts"
-            ? postsDueWhere(now)
-            : {
-                _status: {
-                  equals: "published",
-                },
-              },
-      });
-      return (result.docs as CmsDoc[]).filter((doc) => {
-        if (draft) return true;
-        if (doc._status !== "published") return false;
-        if (collection === "posts" && !isPublicPost(doc, { now })) return false;
-        return true;
-      });
-    }, []);
-  },
-);
+/** Strict post lookup. Throws on a CMS failure; null only when no published post exists. */
+export const getPostByPathStrict = cache(async (path: string): Promise<CmsDoc | null> => {
+  return readCMS(() => readPublishedByPath("posts", path));
+});
+
+/**
+ * Strict list read for sitemaps and post lists. Throws on a CMS failure so a
+ * partial list is never rendered into a cached page or sitemap.
+ */
+export const listPublishedCmsDocs = cache(async (collection: CmsCollection): Promise<CmsDoc[]> => {
+  const docs = await readCMS(() => cachedPublishedDocs(collection));
+  const now = new Date();
+  return docs.filter((doc) => isLive(collection, doc, now));
+});

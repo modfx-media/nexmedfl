@@ -2,23 +2,24 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CMSRoute } from "@/components/cms/CMSRoute";
 import { resolvePostMetadata } from "@/lib/cms/metadata";
-import { getPostByPath, isCmsDraftMode } from "@/lib/cms/queries";
-import { isPublicPost } from "@/lib/cms/publish-window";
+import { getPostByPathStrict } from "@/lib/cms/queries";
+import { cmsFallback } from "@/lib/cms/safe";
 import { buildMetadata } from "@/lib/seo";
 import { buildGraph } from "@/lib/schema";
 import { JsonLd } from "@/components/JsonLd";
 import { PagePlaceholder } from "@/components/PagePlaceholder";
 import { BlogPostBody } from "@/components/BlogPostBody";
-import { getBlogPostPath } from "@/lib/posts";
+import { BLOG_POSTS, getBlogPostPath } from "@/lib/posts";
 import {
   findPublishedBlogPost,
-  getPublishedBlogEntries,
+  getPublishedBlogEntriesOrLocal,
   getPublishedBlogEntryParams,
 } from "@/lib/ranked/entries";
+import { findPublicPost, selectPublicPosts } from "@/lib/cms/publish-window";
 import { SITE_URL } from "@/lib/site-config";
 
-// Short ISR so a scheduled post appears after datePublished without a redeploy.
-export const revalidate = 300;
+// Scheduled posts appear at datePublished on the next ISR regeneration.
+export const revalidate = 3600;
 
 // JSON-LD requires a fully-qualified image URL; post.image may be a
 // relative local path (e.g. "/images/blog/...") for posts using locally
@@ -39,8 +40,10 @@ export async function generateMetadata(
   props: PageProps<"/blogs/[slug]">
 ): Promise<Metadata> {
   const { slug } = await props.params;
-  const post = await findPublishedBlogPost(slug);
   const path = `/blogs/${slug}/`;
+  const post = await findPublishedBlogPost(slug).catch((error: unknown) =>
+    cmsFallback(error, findPublicPost(selectPublicPosts(BLOG_POSTS), slug)),
+  );
   const fallback = post
     ? buildMetadata({
         path: getBlogPostPath(post),
@@ -58,14 +61,21 @@ export default async function BlogPostPage(
 ) {
   const { slug } = await props.params;
   const path = `/blogs/${slug}/`;
-  const draft = await isCmsDraftMode();
-  const [post, posts] = await Promise.all([
-    findPublishedBlogPost(slug),
-    getPublishedBlogEntries(),
-  ]);
-  if (!post || !isPublicPost(post, { draft })) {
-    const cmsPost = await getPostByPath(path);
-    if (!cmsPost || !isPublicPost(cmsPost, { draft })) notFound();
+  const posts = await getPublishedBlogEntriesOrLocal();
+  // A CMS failure throws out of findPublishedBlogPost, so a DB blip can never
+  // cache a 404 for a CMS-only post. Only a successful empty lookup is a 404.
+  // During `next build` a CMS failure renders the designed local post instead.
+  let post: Awaited<ReturnType<typeof findPublishedBlogPost>>;
+  try {
+    post = await findPublishedBlogPost(slug);
+  } catch (error) {
+    const local = findPublicPost(selectPublicPosts(BLOG_POSTS), slug);
+    if (!local) throw error;
+    post = await cmsFallback(error, local);
+  }
+  if (!post) {
+    const cmsPost = await getPostByPathStrict(path);
+    if (!cmsPost) notFound();
     return (
       <CMSRoute path={path} kind="post">
         {null}

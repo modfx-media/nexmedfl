@@ -3,7 +3,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { PagePlaceholder } from "@/components/PagePlaceholder";
 import { cmsDocToBlogEntry } from "@/lib/cms/map-post";
 import type { CmsDoc } from "@/lib/cms/types";
-import { getPublishedBlogEntries } from "@/lib/ranked/entries";
+import { getPublishedBlogEntriesOrLocal } from "@/lib/ranked/entries";
 import { getBlogPostPath } from "@/lib/posts";
 import { buildGraph } from "@/lib/schema";
 import { SITE_URL } from "@/lib/site-config";
@@ -16,7 +16,7 @@ function absoluteImage(image?: string): string | undefined {
 export async function PublishedPost({ doc }: { doc: CmsDoc }) {
   const post = cmsDocToBlogEntry(doc);
   if (!post) return null;
-  const posts = await getPublishedBlogEntries();
+  const posts = await getPublishedBlogEntriesOrLocal();
   const resolvedPath = doc.path || getBlogPostPath(post);
 
   return (

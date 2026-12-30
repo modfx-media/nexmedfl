@@ -7,6 +7,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { getStaticPage } from "@/lib/pages";
 import { AppointmentRequestPageBody } from "@/components/AppointmentRequestPageBody";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/appointment-request/");
 
 export async function generateMetadata(): Promise<Metadata> {

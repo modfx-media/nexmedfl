@@ -6,6 +6,8 @@ import { buildGraph, buildBreadcrumbSchema } from "@/lib/schema";
 import { JsonLd } from "@/components/JsonLd";
 import { AreasWeServeHub } from "@/components/service-areas/AreasWeServeHub";
 
+export const revalidate = 3600;
+
 const PATH = "/service-areas/";
 const TITLE = "Areas We Serve | Ormond Spine & Nerve Center";
 const DESCRIPTION =

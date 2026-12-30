@@ -1,6 +1,7 @@
 import type { CollectionConfig } from "payload";
 
 import { previewURL } from "@/lib/cms/preview";
+import { cmsCollectionHooks } from "@/lib/cms/hooks";
 
 import {
   authenticated,
@@ -23,6 +24,7 @@ export const Posts: CollectionConfig = {
     read: publishedPostOrAuthenticated,
     update: authenticated,
   },
+  hooks: cmsCollectionHooks("posts", { pathed: true }),
   versions: contentVersions,
   defaultSort: "-datePublished",
   fields: [

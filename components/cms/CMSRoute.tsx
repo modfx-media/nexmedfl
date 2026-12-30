@@ -7,7 +7,7 @@ import { PublishedPost } from "./PublishedPost";
 
 /**
  * Published Payload doc wins. Until then, the designed page renders unchanged.
- * Draft reads happen only while Next draft mode is enabled.
+ * Public reads are cached and published-only. Drafts render from /next/draft.
  */
 export async function CMSRoute({
   path,

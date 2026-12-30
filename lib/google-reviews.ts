@@ -1,4 +1,6 @@
 import { cache } from "react";
+
+import { cmsFallback } from "./cms/safe";
 import {
   additionalPlaceIds,
   fiveStarReviews,
@@ -10,6 +12,7 @@ import {
 
 const REVIEWS_REVALIDATE_SECONDS = 60 * 60 * 24;
 const PLACES_FIELD_MASK = "id,rating,userRatingCount,googleMapsUri,reviews";
+const PLACES_TIMEOUT_MS = 5000;
 
 export type GoogleReviewsPayload = {
   reviews: GoogleReview[];
@@ -78,54 +81,89 @@ function mapPlaceReview(review: PlacesReview): GoogleReview | null {
   };
 }
 
+/**
+ * Successful responses are cached for REVIEWS_REVALIDATE_SECONDS. Any failure
+ * (timeout, non-OK status, API error, missing rating or count) throws, so the
+ * fetch cache never stores a failure and the page never caches fallback counts.
+ */
 async function fetchPlaceDetails(
   apiKey: string,
   placeId: string,
-): Promise<PlacesDetailsResponse | null> {
-  try {
-    const response = await fetch(
-      `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
-      {
-        headers: {
-          "X-Goog-Api-Key": apiKey,
-          "X-Goog-FieldMask": PLACES_FIELD_MASK,
-        },
-        next: {
-          revalidate: REVIEWS_REVALIDATE_SECONDS,
-          tags: ["google-reviews"],
-        },
+): Promise<PlacesDetailsResponse> {
+  const response = await fetch(
+    `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`,
+    {
+      headers: {
+        "X-Goog-Api-Key": apiKey,
+        "X-Goog-FieldMask": PLACES_FIELD_MASK,
       },
+      signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
+      next: {
+        revalidate: REVIEWS_REVALIDATE_SECONDS,
+        tags: ["google-reviews"],
+      },
+    },
+  );
+
+  const data = (await response.json()) as PlacesDetailsResponse;
+
+  if (!response.ok || data.error) {
+    throw new Error(
+      `Google Places request failed for ${placeId}: ${data.error?.message ?? response.statusText}`,
     );
-
-    const data = (await response.json()) as PlacesDetailsResponse;
-
-    if (!response.ok || data.error) {
-      console.error(
-        "Google Places reviews request failed:",
-        data.error?.message ?? response.statusText,
-      );
-      return null;
-    }
-
-    return data;
-  } catch (error) {
-    console.error("Google Places reviews fetch error:", error);
-    return null;
   }
+  if (typeof data.rating !== "number" || typeof data.userRatingCount !== "number") {
+    throw new Error(`Google Places response for ${placeId} is missing rating or review count`);
+  }
+
+  return data;
 }
 
-function reviewsFromPlace(data: PlacesDetailsResponse | null): GoogleReview[] {
-  if (!data) return [];
+function reviewsFromPlace(data: PlacesDetailsResponse): GoogleReview[] {
   return (data.reviews ?? [])
     .map(mapPlaceReview)
     .filter((review): review is GoogleReview => review !== null)
     .filter(isFiveStarReview);
 }
 
+async function readLiveGoogleReviews(
+  apiKey: string,
+  placeId: string,
+): Promise<GoogleReviewsPayload> {
+  const extraIds = additionalPlaceIds.filter((id) => id && id !== placeId);
+  const [primary, ...extras] = await Promise.all([
+    fetchPlaceDetails(apiKey, placeId),
+    ...extraIds.map((id) => fetchPlaceDetails(apiKey, id)),
+  ]);
+
+  const liveReviews = mergeFiveStarReviews(
+    reviewsFromPlace(primary),
+    ...extras.map(reviewsFromPlace),
+    fiveStarReviews,
+  );
+
+  if (liveReviews.length === 0) {
+    throw new Error("Google Places returned no usable 5-star reviews");
+  }
+
+  return {
+    reviews: liveReviews,
+    meta: {
+      rating: primary.rating ?? googleReviewsMeta.rating,
+      reviewCount: primary.userRatingCount ?? googleReviewsMeta.reviewCount,
+      fiveStarCount: liveReviews.length,
+      placeId,
+      reviewsUrl: primary.googleMapsUri ?? googleReviewsMeta.reviewsUrl,
+    },
+  };
+}
+
 /**
  * Places API (New), then 5-star reviews with text only.
  * Google returns at most 5 most-relevant reviews per listing. Filter that set.
  * Also keeps verified 5-star quotes already on file for this clinic.
+ * A failed live read serves the static fallback uncached (see cmsFallback),
+ * so ISR regeneration keeps the last good page instead of caching "static" counts.
  */
 export const getDisplayedGoogleReviews = cache(
   async (): Promise<GoogleReviewsPayload> => {
@@ -137,29 +175,10 @@ export const getDisplayedGoogleReviews = cache(
 
     if (!apiKey || placeId.startsWith("REPLACE_")) return fallbackPayload();
 
-    const extraIds = additionalPlaceIds.filter((id) => id && id !== placeId);
-    const [primary, ...extras] = await Promise.all([
-      fetchPlaceDetails(apiKey, placeId),
-      ...extraIds.map((id) => fetchPlaceDetails(apiKey, id)),
-    ]);
-
-    const liveReviews = mergeFiveStarReviews(
-      reviewsFromPlace(primary),
-      ...extras.map(reviewsFromPlace),
-      fiveStarReviews,
-    );
-
-    if (liveReviews.length === 0) return fallbackPayload();
-
-    return {
-      reviews: liveReviews,
-      meta: {
-        rating: primary?.rating ?? googleReviewsMeta.rating,
-        reviewCount: primary?.userRatingCount ?? googleReviewsMeta.reviewCount,
-        fiveStarCount: liveReviews.length,
-        placeId,
-        reviewsUrl: primary?.googleMapsUri ?? googleReviewsMeta.reviewsUrl,
-      },
-    };
+    try {
+      return await readLiveGoogleReviews(apiKey, placeId);
+    } catch (error) {
+      return cmsFallback(error, fallbackPayload());
+    }
   },
 );

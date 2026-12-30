@@ -7,6 +7,8 @@ import { JsonLd } from "@/components/JsonLd";
 import { ConditionCategoryPage } from "@/components/conditions/ConditionCategoryPage";
 import { getConditionPage, getOtherConditionPages } from "@/lib/condition-pages-content";
 
+export const revalidate = 3600;
+
 const PAGE = getConditionPage("neuropathy-nerve")!;
 
 export async function generateMetadata(): Promise<Metadata> {

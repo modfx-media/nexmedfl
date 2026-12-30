@@ -8,6 +8,8 @@ import { LegalPageBody } from "@/components/LegalPageBody";
 import { NO_SURPRISES_ACT } from "@/lib/legal-content";
 import { getStaticPage } from "@/lib/pages";
 
+export const revalidate = 3600;
+
 const PAGE = getStaticPage("/no-suprises-act/");
 
 export async function generateMetadata(): Promise<Metadata> {
